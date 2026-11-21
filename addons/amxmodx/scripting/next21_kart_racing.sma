@@ -32,7 +32,9 @@ new const SOUND_HORNS[][] = {
 	"next21_kart/horn07.wav",
 	"next21_kart/horn08.wav",
 	"next21_kart/horn09.wav",
-	"next21_kart/horn10.wav"
+	"next21_kart/horn10.wav",
+	"next21_kart/horn11.wav",
+	"next21_kart/horn12.wav"
 }
 
 new const MODEL_CAMERA[] = "models/rpgrocket.mdl"
