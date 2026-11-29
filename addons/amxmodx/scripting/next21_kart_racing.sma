@@ -924,7 +924,7 @@ set_player_game_state(iPlayer, PlayerGameState:playerGameState)
 
 load_player_session(iPlayer)
 {
-	new szAuthId[32]
+	new szAuthId[MAX_AUTHID_LENGTH]
 	get_user_authid(iPlayer, szAuthId, charsmax(szAuthId))
 
 	new aSessionData[PlayerSessionData]
@@ -973,7 +973,7 @@ load_player_session(iPlayer)
 
 save_player_session(iPlayer)
 {
-	new szAuthId[32]
+	new szAuthId[MAX_AUTHID_LENGTH]
 	get_user_authid(iPlayer, szAuthId, charsmax(szAuthId))
 
 	new aSessionData[PlayerSessionData]
@@ -4553,7 +4553,7 @@ load_nvault_kart(iPlayer)
 	if (g_nvKart == INVALID_HANDLE)
 		return
 
-	new szKey[24], szValue[32]
+	new szKey[MAX_AUTHID_LENGTH], szValue[32]
 	get_user_authid(iPlayer, szKey, charsmax(szKey))
 	nvault_get(g_nvKart, szKey, szValue, charsmax(szValue))
 
@@ -4587,7 +4587,7 @@ save_nvault_kart(iPlayer)
 	if (g_nvKart == INVALID_HANDLE)
 		return
 
-	new szKey[24]
+	new szKey[MAX_AUTHID_LENGTH]
 	get_user_authid(iPlayer, szKey, charsmax(szKey))
 
 	new iChar = g_iPlayerSelectedChar[iPlayer]
