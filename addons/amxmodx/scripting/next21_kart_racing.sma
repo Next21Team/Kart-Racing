@@ -1269,6 +1269,8 @@ prepare_player(iPlayer)
 	g_iPlayerCurrPos[iPlayer] = 0
 
 	set_car_preparing(iCarEnt)
+
+	engfunc(EngFunc_SetOrigin, iCarEnt, vOrigin)
 	set_entvar(iCarEnt, var_origin, vOrigin)
 	set_entvar(iCarEnt, var_angles, vAngles)
 
@@ -1322,6 +1324,7 @@ ready_player(iPlayer)
 
 	new iCarEnt = g_iCarsEnt[iPlayer]
 
+	engfunc(EngFunc_SetOrigin, iCarEnt, vSpawnOrigin)
 	set_entvar(iCarEnt, var_origin, vSpawnOrigin)
 	set_entvar(iCarEnt, var_angles, vSpawnAngles)
 	set_car_ready(iCarEnt)
@@ -2493,12 +2496,14 @@ get_car_char(iCarEnt)
 
 set_car_preparing(iCarEnt)
 {
+	engfunc(EngFunc_SetSize, iCarEnt, CAR_SIZES)
 	set_pev(iCarEnt, pev_blending_0, 127)
 	set_entvar(iCarEnt, var_frame, 0)
 	set_entvar(iCarEnt, var_framerate, 0.0)
 	set_entvar(iCarEnt, var_solid, SOLID_NOT)
 	set_entvar(iCarEnt, var_movetype, MOVETYPE_NOCLIP)
 	set_entvar(iCarEnt, var_velocity, NULL_VECTOR)
+	set_entvar(iCarEnt, var_basevelocity, NULL_VECTOR)
 	set_entvar(iCarEnt, var_avelocity, Float:{0.0, SELECT_CHAR_ASPEED, 0.0})
 	fm_set_rendering(iCarEnt, kRenderFxNone, 255, 255, 255, kRenderNormal, 255)
 	set_entvar(iCarEnt, var_effects, get_entvar(iCarEnt, var_effects) | EF_OWNER_VISIBILITY)
@@ -2507,6 +2512,7 @@ set_car_preparing(iCarEnt)
 
 set_car_ready(iCarEnt)
 {
+	engfunc(EngFunc_SetSize, iCarEnt, CAR_SIZES)
 	drop_to_floor(iCarEnt)
 	set_pev(iCarEnt, pev_blending_0, 127)
 	set_entvar(iCarEnt, var_frame, 0)
@@ -2514,6 +2520,7 @@ set_car_ready(iCarEnt)
 	set_entvar(iCarEnt, var_solid, SOLID_TRIGGER)
 	set_entvar(iCarEnt, var_movetype, MOVETYPE_PUSHSTEP)
 	set_entvar(iCarEnt, var_velocity, NULL_VECTOR)
+	set_entvar(iCarEnt, var_basevelocity, NULL_VECTOR)
 	set_entvar(iCarEnt, var_avelocity, NULL_VECTOR)
 	fm_set_rendering(iCarEnt, kRenderFxNone, 255, 255, 255, kRenderNormal, 255)
 	set_entvar(iCarEnt, var_effects, get_entvar(iCarEnt, var_effects) & ~EF_OWNER_VISIBILITY)
@@ -2530,11 +2537,14 @@ set_car_waiting(iCarEnt)
 
 reset_car(iCarEnt, iPlayer)
 {
+	engfunc(EngFunc_SetOrigin, iCarEnt, g_vSpawnOrigin[iPlayer])
+	engfunc(EngFunc_SetSize, iCarEnt, CAR_SIZES)
+
 	set_entvar(iCarEnt, var_origin, g_vSpawnOrigin[iPlayer])
 	set_entvar(iCarEnt, var_angles, g_vSpawnAngles[iPlayer])
 
-	// fm_drop_to_floor(iCarEnt)
 	set_entvar(iCarEnt, var_velocity, NULL_VECTOR)
+	set_entvar(iCarEnt, var_basevelocity, NULL_VECTOR)
 	reset_player_car_vars(iPlayer)
 	g_fLastResetPressed[iPlayer] = -1.0
 
