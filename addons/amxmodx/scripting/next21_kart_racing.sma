@@ -41,6 +41,7 @@ new const MODEL_CAMERA[] = "models/rpgrocket.mdl"
 new const MODEL_ITEMBOX[] = "models/next21_kart/itembox_a01.mdl"
 new const MODEL_UI[] = "models/next21_kart/ui_a12.mdl"
 new const MODEL_UI_BG[] = "models/next21_kart/ui_bg_a01.mdl"
+new const MODEL_COUNTDOWN[] = "models/next21_kart/countdown_a01.mdl"
 new const MODEL_SNOWBALL[] = "models/next21_kart/snowball_a01.mdl"
 new const MODEL_BLOWFISH[]	= "models/next21_kart/blowfish_a02.mdl"
 new const MODEL_GLOVE[] = "models/next21_kart/glove_a01.mdl"
@@ -149,6 +150,8 @@ new const SOUND_SYS_PREVENT[] = "next21_kart/system_prevent.wav"
 #define CAMERA_DAMPING 			0.025
 #define CAMERA_ANGULAR_HEIGHT	40.0
 
+#define COUNTDOWN_FRAMES		260.0
+
 #define UPDATE_AIM_TARGET_DELAY 0.5
 
 #define SPECTATOR_MAXSPEED		800.0
@@ -232,6 +235,7 @@ new const CHAT_TAG[] =				"^4[Kart]^1 "
 new const CLASSNAME_CAMERA[] =		"kr_camera"
 new const CLASSNAME_CAR[] =			"kr_car"
 new const CLASSNAME_UI[] =			"kr_ui"
+new const CLASSNAME_COUNTDOWN[] =	"kr_countdown"
 new const CLASSNAME_ITEMBOX[] =		"kr_itembox"
 new const CLASSNAME_SNOWBALL[] =	"kr_snowball"
 new const CLASSNAME_BLOWFISH[] =	"kr_blowfish"
@@ -259,6 +263,9 @@ new const TNAME_CHPATH_REVERSE[] =	"kart_chpath_reverse"
 #define var_cpnum				var_iuser3
 #define var_ui					var_iuser2
 #define var_ui_bg				var_iuser2
+
+#define var_starttime			var_fuser2
+#define var_maxframes			var_fuser3
 
 #define var_missile_mode		var_iuser2
 
@@ -351,6 +358,7 @@ new PlayerGameState:g_pgsPlayerGameState[MAX_PLAYERS + 1]
 new g_iCarsEnt[MAX_PLAYERS + 1]
 new g_iCamerasEnt[MAX_PLAYERS + 1]
 new g_iUIEnt[MAX_PLAYERS + 1]
+new g_iCenterTextEnt[MAX_PLAYERS + 1]
 new g_iTargetSpriteEnt[MAX_PLAYERS + 1]
 new g_fCarGloveEnt[MAX_PLAYERS + 1]
 new g_fCarDizzyEnt[MAX_PLAYERS + 1]
@@ -460,6 +468,7 @@ public plugin_precache()
 	precache_model(MODEL_ITEMBOX)
 	precache_model(MODEL_UI)
 	precache_model(MODEL_UI_BG)
+	precache_model(MODEL_COUNTDOWN)
 
 	precache_model(MODEL_SNOWBALL)
 	g_sprSnowballGib = precache_model(MODEL_SNOWBALL_GIB)
@@ -726,6 +735,7 @@ clear_player_data(iPlayer)
 	new iCarEnt = g_iCarsEnt[iPlayer]
 	new iCameraEnt = g_iCamerasEnt[iPlayer]
 	new iUIEnt = g_iUIEnt[iPlayer]
+	new iCenterTextEnt = g_iCenterTextEnt[iPlayer]
 
 	if (iCarEnt)
 	{
@@ -747,6 +757,12 @@ clear_player_data(iPlayer)
 
 		engfunc(EngFunc_RemoveEntity, iUIEnt)
 		g_iUIEnt[iPlayer] = 0
+	}
+
+	if (iCenterTextEnt)
+	{
+		engfunc(EngFunc_RemoveEntity, iCenterTextEnt)
+		g_iCenterTextEnt[iPlayer] = 0
 	}
 
 	g_iPlayerCurrSpawn[iPlayer] = 0
@@ -1132,7 +1148,6 @@ public task_starting(iParams[], iTaskId)
 
 	if (iSeconds <= 0)
 	{
-		client_print(0, print_center, "GO")
 		set_game_state(GS_PLAYING)
 		g_fStartTime = get_gametime()
 
@@ -1157,9 +1172,13 @@ public task_starting(iParams[], iTaskId)
 	}
 
 	if (iSeconds == 3)
+	{
 		client_cmd(0, "spk ^"%s^"", SOUND_STARTING)
 
-	client_print(0, print_center, "%i", iSeconds)
+		for (new iPlayer = 1; iPlayer <= MAX_PLAYERS; iPlayer++)
+			if (g_pgsPlayerGameState[iPlayer] == PGS_INGAME)
+				show_countdown(iPlayer)
+	}
 
 	new iParams[1]
 	iParams[0] = iSeconds
@@ -2083,14 +2102,35 @@ camera_think(iCameraEnt, iCarEnt, iPlayer)
 	set_entvar(iCameraEnt, var_origin, vResOrigin)
 	set_entvar(iCameraEnt, var_angles, vResAngles)
 
+	vResAngles[0] = -vResAngles[0]
+
 	static iUIEnt
 	iUIEnt = get_entvar(iCameraEnt, var_ui)
 
 	if (iUIEnt)
 	{
-		vResAngles[0] = -vResAngles[0]
 		set_entvar(iUIEnt, var_origin, vResOrigin)
 		set_entvar(iUIEnt, var_angles, vResAngles)
+	}
+
+	static iCenterTextEnt
+	iCenterTextEnt = g_iCenterTextEnt[iPlayer]
+
+	if (iCenterTextEnt)
+	{
+		set_entvar(iCenterTextEnt, var_origin, vResOrigin)
+		set_entvar(iCenterTextEnt, var_angles, vResAngles)
+
+		new Float:fFrame = (get_gametime() - Float:get_entvar(iCenterTextEnt, var_starttime)) * 60.0
+		if (fFrame <= Float:get_entvar(iCenterTextEnt, var_maxframes))
+		{
+			set_entvar(iCenterTextEnt, var_frame, fFrame)
+		}
+		else
+		{
+			rg_remove_entity(iCenterTextEnt)
+			g_iCenterTextEnt[iPlayer] = 0
+		}
 	}
 }
 
@@ -2725,6 +2765,45 @@ create_ui(iOwner, iCameraEnt)
 	}
 
 	return iUIEnt
+}
+
+show_countdown(iPlayer)
+{
+	if (is_nullent(g_iCamerasEnt[iPlayer]))
+		return 0
+
+	new iCenterTextEnt = g_iCenterTextEnt[iPlayer]
+	if (iCenterTextEnt)
+	{
+		rg_remove_entity(iCenterTextEnt)
+		g_iCenterTextEnt[iPlayer] = 0
+	}
+
+	new iCountdownEnt = rg_create_entity(SZ_INFO_TARGET)
+	if (is_nullent(iCountdownEnt))
+		return 0
+
+	engfunc(EngFunc_SetModel, iCountdownEnt, MODEL_COUNTDOWN)
+
+	set_entvar(iCountdownEnt, var_owner, iPlayer)
+	set_entvar(iCountdownEnt, var_classname, CLASSNAME_COUNTDOWN)
+	set_entvar(iCountdownEnt, var_solid, SOLID_NOT)
+	set_entvar(iCountdownEnt, var_movetype, MOVETYPE_NOCLIP)
+	set_entvar(iCountdownEnt, var_effects, EF_OWNER_VISIBILITY)
+	set_entvar(iCountdownEnt, var_framerate, 0.0)
+	set_entvar(iCountdownEnt, var_maxframes, COUNTDOWN_FRAMES)
+
+	engfunc(EngFunc_SetSize, iCountdownEnt, Float:{-16.0, -16.0, -16.0}, Float:{16.0, 16.0, 16.0} )
+
+	set_entvar(iCountdownEnt, var_sequence, 0)
+	set_entvar(iCountdownEnt, var_animtime, 0)
+	set_entvar(iCountdownEnt, var_starttime, get_gametime())
+
+	fm_set_rendering(iCountdownEnt, kRenderFxNone, 255, 255, 255, kRenderTransAdd, 255)
+
+	g_iCenterTextEnt[iPlayer] = iCountdownEnt
+
+	return iCountdownEnt
 }
 
 create_target_sprite(iOwner)
